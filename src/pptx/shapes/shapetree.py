@@ -44,6 +44,7 @@ if TYPE_CHECKING:
     from pptx.oxml.shapes.connector import CT_Connector
     from pptx.oxml.shapes.groupshape import CT_GroupShape
     from pptx.parts.image import ImagePart
+    from pptx.parts.image import SvgImagePart
     from pptx.parts.slide import SlidePart
     from pptx.slide import Slide, SlideLayout
     from pptx.types import ProvidesPart
@@ -586,6 +587,24 @@ class SlideShapes(_BaseGroupShapes):
         self._add_video_timing(movie_pic)
         return cast(GraphicFrame, self._shape_factory(movie_pic))
 
+    def add_svg_picture(
+        self,
+        svg_file: str | IO[bytes],
+        left: Length,
+        top: Length,
+        width: Length,
+        height: Length,
+    ) -> Picture:
+        """Add picture shape displaying SVG in `svg_file`.
+
+        This isolated PoC path bypasses the generic Pillow-backed image pipeline and requires
+        explicit `width` and `height`.
+        """
+        svg_part, rId = self.part.get_or_add_svg_image_part(svg_file)
+        pic = self._add_svg_pic_from_part(svg_part, rId, left, top, width, height)
+        self._recalculate_extents()
+        return cast(Picture, self._shape_factory(pic))
+
     def add_table(
         self, rows: int, cols: int, left: Length, top: Length, width: Length, height: Length
     ) -> GraphicFrame:
@@ -598,6 +617,23 @@ class SlideShapes(_BaseGroupShapes):
         """
         graphicFrame = self._add_graphicFrame_containing_table(rows, cols, left, top, width, height)
         return cast(GraphicFrame, self._shape_factory(graphicFrame))
+
+    def _add_svg_pic_from_part(
+        self,
+        svg_part: SvgImagePart,
+        rId: str,
+        x: Length,
+        y: Length,
+        cx: Length,
+        cy: Length,
+    ) -> CT_Picture:
+        """Return a newly appended `p:pic` element for an SVG image part."""
+        id_ = self._next_shape_id
+        name = "Picture %d" % (id_ - 1)
+        desc = svg_part.desc
+        pic = CT_Picture.new_svg_pic(id_, name, desc, rId, x, y, cx, cy)
+        self._grpSp.insert_element_before(pic, "p:extLst")
+        return pic
 
     def clone_layout_placeholders(self, slide_layout: SlideLayout) -> None:
         """Add placeholder shapes based on those in `slide_layout`.

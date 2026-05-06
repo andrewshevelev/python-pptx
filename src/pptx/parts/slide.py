@@ -51,6 +51,12 @@ class BaseSlidePart(XmlPart):
         rId = self.relate_to(image_part, RT.IMAGE)
         return image_part, rId
 
+    def get_or_add_svg_image_part(self, svg_file: str | IO[bytes]):
+        """Return `(svg_part, rId)` pair corresponding to `svg_file`."""
+        svg_part = self._package.get_or_add_svg_image_part(svg_file)
+        rId = self.relate_to(svg_part, RT.IMAGE)
+        return svg_part, rId
+
     @property
     def name(self) -> str:
         """Internal name of this slide."""

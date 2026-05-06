@@ -2,13 +2,14 @@
 
 from __future__ import annotations
 
-from typing import IO, Iterator
+from typing import IO, Iterator, cast
 
+from pptx.opc.constants import CONTENT_TYPE as CT
 from pptx.opc.constants import RELATIONSHIP_TYPE as RT
 from pptx.opc.package import OpcPackage
 from pptx.opc.packuri import PackURI
 from pptx.parts.coreprops import CorePropertiesPart
-from pptx.parts.image import Image, ImagePart
+from pptx.parts.image import Image, ImagePart, SvgImagePart
 from pptx.parts.media import MediaPart
 from pptx.util import lazyproperty
 
@@ -36,6 +37,10 @@ class Package(OpcPackage):
         otherwise a new one is created.
         """
         return self._image_parts.get_or_add_image_part(image_file)
+
+    def get_or_add_svg_image_part(self, svg_file: str | IO[bytes]):
+        """Return an |SvgImagePart| object containing the SVG in `svg_file`."""
+        return self._svg_image_parts.get_or_add_svg_image_part(svg_file)
 
     def get_or_add_media_part(self, media):
         """Return a |MediaPart| object containing the media in *media*.
@@ -113,6 +118,11 @@ class Package(OpcPackage):
         return _ImageParts(self)
 
     @lazyproperty
+    def _svg_image_parts(self):
+        """Return |_SvgImageParts| object for this package."""
+        return _SvgImageParts(self)
+
+    @lazyproperty
     def _media_parts(self):
         """Return |_MediaParts| object for this package.
 
@@ -166,6 +176,45 @@ class _ImageParts(object):
                 continue
             if image_part.sha1 == sha1:
                 return image_part
+        return None
+
+
+class _SvgImageParts(object):
+    """Provides access to SVG image parts in a package."""
+
+    def __init__(self, package):
+        super(_SvgImageParts, self).__init__()
+        self._package = package
+
+    def __iter__(self) -> Iterator[SvgImagePart]:
+        """Generate each SVG image part in the package exactly once."""
+        svg_parts = []
+        for rel in self._package.iter_rels():
+            if rel.is_external:
+                continue
+            if rel.reltype != RT.IMAGE:
+                continue
+            svg_part = rel.target_part
+            if svg_part.content_type != CT.SVG:
+                continue
+            if svg_part in svg_parts:
+                continue
+            svg_parts.append(svg_part)
+            yield cast("SvgImagePart", svg_part)
+
+    def get_or_add_svg_image_part(self, svg_file: str | IO[bytes]) -> SvgImagePart:
+        """Return |SvgImagePart| for `svg_file`, reusing an existing matching part."""
+        svg_part = SvgImagePart.new(self._package, svg_file)
+        existing = self._find_by_sha1(svg_part.sha1)
+        return existing if existing else svg_part
+
+    def _find_by_sha1(self, sha1: str) -> SvgImagePart | None:
+        """Return matching SVG image part by SHA1 digest if one exists."""
+        for svg_part in self:
+            if not hasattr(svg_part, "sha1"):
+                continue
+            if svg_part.sha1 == sha1:
+                return svg_part
         return None
 
 

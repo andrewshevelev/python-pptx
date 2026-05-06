@@ -18,6 +18,7 @@ default_content_types = (
     ("mpg", CT.MPG),
     ("png", CT.PNG),
     ("rels", CT.OPC_RELATIONSHIPS),
+    ("svg", CT.SVG),
     ("tif", CT.TIFF),
     ("tiff", CT.TIFF),
     ("vid", CT.VIDEO),

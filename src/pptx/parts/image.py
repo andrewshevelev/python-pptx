@@ -9,6 +9,7 @@ from typing import IO, TYPE_CHECKING, Any, cast
 
 from PIL import Image as PIL_Image
 
+from pptx.opc.constants import CONTENT_TYPE as CT
 from pptx.opc.package import Part
 from pptx.opc.spec import image_content_types
 from pptx.util import Emu, lazyproperty
@@ -137,6 +138,48 @@ class ImagePart(Part):
         """A (width, height) 2-tuple representing the dimensions of this image in pixels."""
         image = Image.from_blob(self._blob)
         return image.size
+
+
+class SvgImagePart(Part):
+    """An SVG image part used by the isolated SVG picture insertion path."""
+
+    def __init__(
+        self,
+        partname: PackURI,
+        content_type: str,
+        package: Package,
+        blob: bytes,
+        filename: str | None = None,
+    ):
+        super(SvgImagePart, self).__init__(partname, content_type, package, blob)
+        self._filename = filename
+
+    @classmethod
+    def new(cls, package: Package, svg_file: str | IO[bytes]) -> SvgImagePart:
+        """Return new |SvgImagePart| instance containing `svg_file`."""
+        blob, filename = cls._read(svg_file)
+        return cls(package.next_image_partname("svg"), CT.SVG, package, blob, filename)
+
+    @property
+    def desc(self) -> str:
+        """Filename associated with this SVG image."""
+        return self._filename if self._filename is not None else "image.svg"
+
+    @lazyproperty
+    def sha1(self) -> str:
+        """The 40-character SHA1 hash digest for this SVG blob."""
+        return hashlib.sha1(self.blob).hexdigest()
+
+    @staticmethod
+    def _read(svg_file: str | IO[bytes]) -> tuple[bytes, str | None]:
+        """Return `(blob, filename)` for `svg_file`."""
+        if isinstance(svg_file, str):
+            with open(svg_file, "rb") as f:
+                return f.read(), os.path.basename(svg_file)
+
+        if callable(getattr(svg_file, "seek")):
+            svg_file.seek(0)
+        return svg_file.read(), None
 
 
 class Image(object):

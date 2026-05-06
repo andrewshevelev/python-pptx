@@ -21,6 +21,8 @@ class CT_Picture(BaseShapeElement):
     Represents a picture shape (an image placement on a slide).
     """
 
+    _SVG_BLIP_EXT_URI = "{96DAC541-7B7A-43D3-8B79-37D633B846F1}"
+
     nvPicPr = OneAndOnlyOne("p:nvPicPr")
     blipFill = OneAndOnlyOne("p:blipFill")
     spPr: CT_ShapeProperties = OneAndOnlyOne("p:spPr")  # pyright: ignore[reportAssignmentType]
@@ -69,6 +71,14 @@ class CT_Picture(BaseShapeElement):
     def new_pic(cls, shape_id, name, desc, rId, x, y, cx, cy):
         """Return new `<p:pic>` element tree configured with supplied parameters."""
         return parse_xml(cls._pic_tmpl() % (shape_id, name, escape(desc), rId, x, y, cx, cy))
+
+    @classmethod
+    def new_svg_pic(cls, shape_id, name, desc, rId, x, y, cx, cy):
+        """Return new `<p:pic>` element tree configured for an SVG image part."""
+        return parse_xml(
+            cls._svg_pic_tmpl()
+            % (shape_id, name, escape(desc), rId, cls._SVG_BLIP_EXT_URI, rId, x, y, cx, cy)
+        )
 
     @classmethod
     def new_video_pic(
@@ -248,6 +258,41 @@ class CT_Picture(BaseShapeElement):
             "    </a:prstGeom>\n"
             "  </p:spPr>\n"
             "</p:pic>" % nsdecls("a", "p", "r")
+        )
+
+    @classmethod
+    def _svg_pic_tmpl(cls):
+        return (
+            "<p:pic %s>\n"
+            "  <p:nvPicPr>\n"
+            '    <p:cNvPr id="%%d" name="%%s" descr="%%s"/>\n'
+            "    <p:cNvPicPr>\n"
+            '      <a:picLocks noChangeAspect="1"/>\n'
+            "    </p:cNvPicPr>\n"
+            "    <p:nvPr/>\n"
+            "  </p:nvPicPr>\n"
+            "  <p:blipFill>\n"
+            '    <a:blip r:embed="%%s">\n'
+            "      <a:extLst>\n"
+            '        <a:ext uri="%%s">\n'
+            '          <asvg:svgBlip r:embed="%%s"/>\n'
+            "        </a:ext>\n"
+            "      </a:extLst>\n"
+            "    </a:blip>\n"
+            "    <a:stretch>\n"
+            "      <a:fillRect/>\n"
+            "    </a:stretch>\n"
+            "  </p:blipFill>\n"
+            "  <p:spPr>\n"
+            "    <a:xfrm>\n"
+            '      <a:off x="%%d" y="%%d"/>\n'
+            '      <a:ext cx="%%d" cy="%%d"/>\n'
+            "    </a:xfrm>\n"
+            '    <a:prstGeom prst="rect">\n'
+            "      <a:avLst/>\n"
+            "    </a:prstGeom>\n"
+            "  </p:spPr>\n"
+            "</p:pic>" % nsdecls("a", "asvg", "p", "r")
         )
 
     def _srcRect_x(self, attr_name):
