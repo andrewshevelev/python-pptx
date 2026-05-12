@@ -414,6 +414,26 @@ class Describe_BaseGroupShapes(object):
         shapes._shape_factory.assert_called_once_with(shapes, pic)
         assert picture is picture_
 
+    def it_routes_svg_add_picture_to_add_svg_picture(self, request):
+        shapes = SlideShapes(element("p:spTree"), None)
+        picture_ = instance_mock(request, Picture)
+        is_svg_ = function_mock(request, "pptx.shapes.shapetree.is_svg", return_value=True)
+        add_svg_picture_ = method_mock(request, SlideShapes, "add_svg_picture", return_value=picture_)
+
+        picture = shapes.add_picture("image.svg", 1, 2, 3, 4)
+
+        is_svg_.assert_called_once_with("image.svg")
+        add_svg_picture_.assert_called_once_with(shapes, "image.svg", 1, 2, 3, 4)
+        assert picture is picture_
+
+    @pytest.mark.parametrize("cx, cy", [(None, None), (1, None), (None, 1)])
+    def it_rejects_svg_add_picture_without_both_dimensions(self, request, cx, cy):
+        shapes = _BaseGroupShapes(None, None)
+        function_mock(request, "pptx.shapes.shapetree.is_svg", return_value=True)
+
+        with pytest.raises(ValueError, match="require both width and height"):
+            shapes.add_picture("image.svg", 1, 2, cx, cy)
+
     def it_can_add_a_shape(self, shape_fixture):
         shapes, autoshape_type_id, x, y, cx, cy = shape_fixture[:6]
         AutoShapeType_, autoshape_type_, sp, shape_ = shape_fixture[6:]
