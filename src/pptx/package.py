@@ -148,6 +148,8 @@ class _ImageParts(object):
             if rel.reltype != RT.IMAGE:
                 continue
             image_part = rel.target_part
+            if image_part.content_type == CT.SVG:
+                continue
             if image_part in image_parts:
                 continue
             image_parts.append(image_part)

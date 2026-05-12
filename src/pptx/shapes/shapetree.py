@@ -13,6 +13,7 @@ from pptx.oxml.ns import qn
 from pptx.oxml.shapes.autoshape import CT_Shape
 from pptx.oxml.shapes.graphfrm import CT_GraphicalObjectFrame
 from pptx.oxml.shapes.picture import CT_Picture
+from pptx.parts.image import is_svg
 from pptx.oxml.simpletypes import ST_Direction
 from pptx.shapes.autoshape import AutoShapeType, Shape
 from pptx.shapes.base import BaseShape
@@ -367,7 +368,15 @@ class _BaseGroupShapes(_BaseShapes):
         used, the unspecified dimension is calculated to preserve the aspect ratio of the image.
         If both are specified, the picture is stretched to fit, without regard to its native
         aspect ratio.
+
+        SVG images use the isolated SVG insertion path and currently require both `width` and
+        `height` to be specified.
         """
+        if is_svg(image_file):
+            if width is None or height is None:
+                raise ValueError("SVG images in add_picture() require both width and height")
+            return self.add_svg_picture(image_file, left, top, width, height)
+
         image_part, rId = self.part.get_or_add_image_part(image_file)
         pic = self._add_pic_from_image_part(image_part, rId, left, top, width, height)
         self._recalculate_extents()

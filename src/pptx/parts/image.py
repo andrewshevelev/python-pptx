@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import io
 import os
+import re
 from typing import IO, TYPE_CHECKING, Any, cast
 
 from PIL import Image as PIL_Image
@@ -18,6 +19,43 @@ if TYPE_CHECKING:
     from pptx.opc.packuri import PackURI
     from pptx.package import Package
     from pptx.util import Length
+
+
+_SVG_TAG_RE = re.compile(r"<svg(?:\s|>)", re.IGNORECASE)
+
+
+def is_svg(image_file: str | IO[bytes]) -> bool:
+    """True when `image_file` appears to contain an SVG image."""
+
+    def peek_bytes(count: int = 4096) -> bytes:
+        if isinstance(image_file, str):
+            with open(image_file, "rb") as f:
+                return f.read(count)
+
+        name = getattr(image_file, "name", None)
+        if isinstance(name, str) and name.lower().endswith(".svg"):
+            return b"<svg"
+
+        seek = getattr(image_file, "seek", None)
+        tell = getattr(image_file, "tell", None)
+        if not callable(seek):
+            return b""
+
+        position = tell() if callable(tell) else 0
+        seek(0)
+        blob = image_file.read(count)
+        seek(position)
+        return blob
+
+    if isinstance(image_file, str) and image_file.lower().endswith(".svg"):
+        return True
+
+    probe = peek_bytes()
+    if not probe:
+        return False
+
+    text = probe.decode("utf-8", errors="ignore")
+    return bool(_SVG_TAG_RE.search(text))
 
 
 class ImagePart(Part):
@@ -164,6 +202,11 @@ class SvgImagePart(Part):
     def desc(self) -> str:
         """Filename associated with this SVG image."""
         return self._filename if self._filename is not None else "image.svg"
+
+    @property
+    def image(self) -> Svg:
+        """A lightweight image value object for this SVG image part."""
+        return Svg(self.blob, self.desc)
 
     @lazyproperty
     def sha1(self) -> str:
@@ -316,3 +359,17 @@ class Image(object):
         )
         stream.close()
         return (format, (width_px, height_px), dpi)
+
+
+class Svg(Image):
+    """Immutable value object representing an SVG image."""
+
+    @lazyproperty
+    def content_type(self) -> str:
+        """MIME-type of this image."""
+        return CT.SVG
+
+    @lazyproperty
+    def ext(self) -> str:
+        """Canonical file extension for this image."""
+        return "svg"

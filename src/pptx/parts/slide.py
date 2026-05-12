@@ -20,7 +20,7 @@ if TYPE_CHECKING:
     from pptx.chart.data import ChartData
     from pptx.enum.chart import XL_CHART_TYPE
     from pptx.media import Video
-    from pptx.parts.image import Image, ImagePart
+    from pptx.parts.image import Image, ImagePart, SvgImagePart
 
 
 class BaseSlidePart(XmlPart):
@@ -38,7 +38,7 @@ class BaseSlidePart(XmlPart):
         Raises |KeyError| if no image is related by that id, which would generally indicate a
         corrupted .pptx file.
         """
-        return cast("ImagePart", self.related_part(rId)).image
+        return cast("ImagePart | SvgImagePart", self.related_part(rId)).image
 
     def get_or_add_image_part(self, image_file: str | IO[bytes]):
         """Return `(image_part, rId)` pair corresponding to `image_file`.
